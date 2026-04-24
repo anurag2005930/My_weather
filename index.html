@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modern Weather Pro</title>
+    <meta name="description" content="A premium, glassmorphic weather application with live data">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="manifest" href="manifest.json">
+</head>
+<body>
+    <!-- Canvas for cinematic background animations -->
+    <canvas id="weather-canvas" class="weather-canvas"></canvas>
+
+    <div class="app-container">
+        <div class="weather-card">
+            <!-- Top Actions -->
+            <div class="top-actions">
+                <div class="unit-toggle" title="Toggle °C / °F">
+                    <input type="checkbox" id="unit-switch" class="unit-switch" hidden>
+                    <label for="unit-switch" class="switch-label">
+                        <span class="celsius">°C</span>
+                        <span class="switch-slider"></span>
+                        <span class="fahrenheit">°F</span>
+                    </label>
+                </div>
+                <button id="theme-toggle" class="icon-button" aria-label="Toggle light/dark mode">
+                    <i data-lucide="moon" class="icon-moon"></i>
+                    <i data-lucide="sun" class="icon-sun"></i>
+                </button>
+                <button id="dashboard-toggle" class="icon-button" title="Multi-City Dashboard">
+                    <i data-lucide="layout-grid"></i>
+                </button>
+            </div>
+
+            <!-- Header -->
+            <div class="header">
+                <div class="search-box">
+                    <i data-lucide="search" class="search-icon"></i>
+                    <input type="text" id="city-input" placeholder="Search city...">
+                    <button class="icon-button locate-btn" id="locate-btn" title="Use Current Location">
+                        <i data-lucide="crosshair"></i>
+                    </button>
+                    <button class="icon-button mic-btn" id="mic-btn" title="Voice Search">
+                        <i data-lucide="mic"></i>
+                    </button>
+                    <button class="search-btn" id="search-btn">Search</button>
+                </div>
+                <div class="favorites-container" id="favorites-container">
+                    <!-- Favorite chips -->
+                </div>
+            </div>
+
+            <div class="error-msg" id="error-msg" style="display: none;"></div>
+
+            <!-- Severe Weather Alert Banner -->
+            <div class="alert-banner" id="alert-banner" style="display: none;">
+                <i data-lucide="alert-triangle"></i>
+                <span id="alert-text">Severe Weather Alert!</span>
+                <button class="icon-button close-alert" id="close-alert-btn"><i data-lucide="x"></i></button>
+            </div>
+
+            <!-- AI Summary Text -->
+            <div class="ai-summary fade-in" id="ai-summary" style="display: none;">
+                <div class="ai-avatar"><i data-lucide="bot"></i></div>
+                <div class="ai-text" id="ai-text">Loading smart summary...</div>
+                <button class="icon-button read-aloud-btn" id="read-aloud-btn" title="Read Aloud">
+                    <i data-lucide="volume-2"></i>
+                </button>
+            </div>
+
+            <!-- Dashboard Grid View (hidden by default) -->
+            <div class="dashboard-view" id="dashboard-view" style="display: none;">
+                <h3>Favorite Cities Dashboard</h3>
+                <div class="dashboard-grid" id="dashboard-grid">
+                    <!-- Mini cards will go here -->
+                </div>
+            </div>
+
+            <!-- Current Weather -->
+            <div class="current-weather fade-in" id="current-weather-wrapper">
+                <div class="weather-icon-large">
+                    <i data-lucide="cloud-sun" class="main-icon" id="main-weather-icon"></i>
+                </div>
+                <div class="temp-box">
+                    <h1 class="temperature" id="temp">--°</h1>
+                    <div class="feels-like"><span id="feels-like-text">Feels like</span> <span id="feels-like-temp">--°</span></div>
+                </div>
+                
+                <div class="city-box">
+                    <h2 class="city" id="city-name">Loading...</h2>
+                    <button id="favorite-btn" class="icon-button fav-btn" title="Toggle Favorite">
+                        <i data-lucide="star" id="star-icon"></i>
+                    </button>
+                </div>
+                <p class="condition" id="condition">--</p>
+                <p class="imminent-rain" id="imminent-rain" style="display: none;"></p>
+
+                <!-- Weather Details -->
+                <div class="weather-details">
+                    <div class="detail-item">
+                        <i data-lucide="droplets"></i>
+                        <div class="detail-info">
+                            <span class="value" id="humidity">--%</span>
+                            <span class="label">Humidity</span>
+                        </div>
+                    </div>
+                    <div class="detail-item">
+                        <i data-lucide="wind"></i>
+                        <div class="detail-info">
+                            <span class="value" id="wind">--</span>
+                            <span class="label">Wind</span>
+                        </div>
+                    </div>
+                    <div class="detail-item">
+                        <i data-lucide="sun"></i>
+                        <div class="detail-info">
+                            <span class="value" id="uv-index">--</span>
+                            <span class="label">UV Index</span>
+                        </div>
+                    </div>
+                    <div class="detail-item">
+                        <i data-lucide="navigation" id="wind-compass-icon" style="transition: transform 0.5s ease;"></i>
+                        <div class="detail-info">
+                            <span class="value" id="wind-direction">--</span>
+                            <span class="label">Direction</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- AQI and Map Panel -->
+                 <div class="extra-weather-cards">
+                    <div class="aqi-card">
+                        <h3><i data-lucide="leaf"></i> Air Quality</h3>
+                        <div class="aqi-indicator">
+                            <div class="aqi-value" id="aqi-val">--</div>
+                            <div class="aqi-label" id="aqi-label">Loading...</div>
+                        </div>
+                        <div class="aqi-bar"><div class="aqi-fill" id="aqi-fill"></div></div>
+                    </div>
+                    
+                    <div class="lifestyle-card">
+                        <h3><i data-lucide="activity"></i> Activity Score</h3>
+                        <div class="activity-grid">
+                            <div class="activity-item"><i data-lucide="bike"></i> <span id="act-bike">--</span></div>
+                            <div class="activity-item"><i data-lucide="car"></i> <span id="act-car">--</span></div>
+                            <div class="activity-item"><i data-lucide="plane"></i> <span id="act-flight">--</span></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="map-card">
+                    <h3><i data-lucide="map"></i> Interactive Radar Map</h3>
+                    <div id="weather-map" class="radar-map"></div>
+                </div>
+
+            </div>
+
+            <!-- Extended Data (Chart + Sun) -->
+            <div class="extended-data fade-in">
+                <div class="chart-container">
+                    <h3>Hourly Forecast (24h)</h3>
+                    <div class="canvas-wrapper">
+                        <canvas id="hourlyChart"></canvas>
+                    </div>
+                </div>
+                <div class="sun-cycle">
+                    <h3>Astronomy</h3>
+                    <div class="astronomy-grid">
+                        <div class="time-item">
+                            <i data-lucide="sunrise"></i>
+                            <span id="sunrise-time">--:--</span>
+                            <span class="label">Sunrise</span>
+                        </div>
+                        <div class="time-item">
+                            <i data-lucide="sunset"></i>
+                            <span id="sunset-time">--:--</span>
+                            <span class="label">Sunset</span>
+                        </div>
+                        <div class="time-item">
+                            <i data-lucide="moon" id="moon-phase-icon"></i>
+                            <span id="moon-phase">--</span>
+                            <span class="label">Moon Phase</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Forecast -->
+            <div class="forecast fade-in">
+                <h3>7-Day Forecast</h3>
+                <div class="forecast-container" id="forecast-container">
+                    <!-- Forecast items injected via JS -->
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="script.js"></script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js').catch(err => console.error('SW failed:', err));
+            });
+        }
+    </script>
+</body>
+</html>
